@@ -106,7 +106,7 @@ function serve(root, secret, ready) {
   const sources = new Map()
   function start(id) {
     if (sources.has(id)) return sources.get(id)
-    const dir = path.join(root, id)
+    const dir = fs.realpathSync(path.join(root, id))
     const code = fs.readFileSync(path.join(dir, 'index.js'))
     if (createHash('sha256').update(code).digest('hex') !== id) throw Error('脚本已改变，请重新添加')
     const worker = new Worker(__filename, {workerData: {dir, secret}, argv: [], stdout: true, stderr: true})
