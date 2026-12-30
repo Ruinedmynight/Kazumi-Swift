@@ -27,7 +27,9 @@ test('two local CommonJS sources, search, selection, expiring URLs, stop and res
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kazumi-cat-'))
   const ready = path.join(root, 'port')
   const token = 'only-for-local-fixture'
-  const proc = spawn(process.execPath, [require.resolve('./Host.cjs'), root, token, ready], {stdio: 'inherit'})
+  const alias = path.join(root, 'alias')
+  fs.symlinkSync(root, alias, process.platform === 'win32' ? 'junction' : 'dir')
+  const proc = spawn(process.execPath, [require.resolve('./Host.cjs'), alias, token, ready], {stdio: 'inherit'})
   t.after(async () => {
     if (proc.exitCode === null && !proc.signalCode) {
       const exit = once(proc, 'exit')
