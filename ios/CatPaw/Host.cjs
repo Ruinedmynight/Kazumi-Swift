@@ -40,7 +40,12 @@ async function runSource() {
   const { dir, secret } = workerData
   process.env.NODE_PATH = dir
   process.env.NODE_ENV = 'development'
-  delete process.env.DEV_HTTP_PORT
+  // Use each Worker's private environment. "0" lets the OS allocate a free port.
+  process.env.HOST = host
+  process.env.DEV_HTTP_PORT = '0'
+  process.env.PORT = '0'
+  process.env.CATPAW_CACHE_DIR = dir
+  process.env.CATVOD_DISABLE_AUTOSTART = '1'
   globalThis.catDartServerPort = () => 0
   globalThis.catServerFactory = handle => {
     const server = http.createServer((req, res) => {
@@ -153,9 +158,9 @@ function serve(root, secret, ready) {
     sources.set(id, entry)
     entry.ready = new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
-        reject(Error('猫爪源启动超时'))
+        reject(Error('猫爪源启动超时，请检查网络后重试'))
         worker.terminate()
-      }, 15000)
+      }, 75000)
       const fail = message => {
         clearTimeout(timeout)
         reject(Error(message))
@@ -191,8 +196,13 @@ function serve(root, secret, ready) {
     }
     const entry = start(id)
     const port = await entry.ready
-    if (action === 'website') return {url: 'http://' + host + ':' + port + '/website'}
-    if (!entry.sites) {
+    if (action === 'website') {
+      // Site availability may change while editing the source's own configuration.
+      entry.sites = null
+      entry.init.clear()
+      return {url: 'http://' + host + ':' + port + '/website'}
+    }
+    if (!entry.sites || action === 'sites') {
       const config = await request(port, secret, '/config')
       const sites = new Map()
       for (const s of config.video?.sites || []) {

@@ -66,6 +66,8 @@ test('two local CommonJS sources, search, selection, expiring URLs, stop and res
   assert.equal(sites.length, 1)
   assert.deepEqual(sites, other)
   const web = (await call(a, 'website')).url
+  assert.equal(new URL(web).hostname, '127.0.0.1')
+  assert.notEqual(new URL(web).port, new URL((await call(b, 'website')).url).port)
   assert.equal(await (await fetch(web)).text(), 'A')
   assert.equal((await fetch(new URL('/config', web))).status, 403)
   const [hit] = await call(a, 'search', '示例')
@@ -116,7 +118,9 @@ exports.start = ({name}) => {
       default: return res.writeHead(404).end()
     }
   })
-  server.listen(0, '127.0.0.1')
+  // Some wrappers rely on HOST/DEV_HTTP_PORT and default to a public listener.
+  const port = Number(process.env.DEV_HTTP_PORT || process.env.PORT || 9988)
+  server.listen({port, host: process.env.HOST || '0.0.0.0'})
 }
 exports.stop = () => server.close()
 `

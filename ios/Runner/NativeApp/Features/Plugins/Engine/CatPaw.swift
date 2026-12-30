@@ -185,7 +185,7 @@ actor CatPawHost {
               FileManager.default.fileExists(atPath: CatPawSource.root.appending(path: id + "/source.json").path)
         else { throw CatPawError("请先手动安装并信任该猫爪源") }
         let url = try await connect()
-        var request = URLRequest(url: url, timeoutInterval: 45)
+        var request = URLRequest(url: url, timeoutInterval: action == "sites" || action == "website" ? 100 : 45)
         request.httpMethod = "POST"
         request.setValue(secret, forHTTPHeaderField: "X-Kazumi-Key")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

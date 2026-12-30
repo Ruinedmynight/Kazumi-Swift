@@ -108,7 +108,7 @@ private struct CatPawDetail: View {
     var body: some View {
         Form {
             Section {
-                if busy { ProgressView() }
+                if busy { ProgressView("正在处理，首次启动可能需要下载模块…") }
                 if !message.isEmpty { Text(message).font(.callout) }
                 Button("打开源内配置与网盘登录") {
                     run {
