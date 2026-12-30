@@ -1157,7 +1157,7 @@ extension BangumiInfoScreen {
     }
 }
 
-#if targetEnvironment(macCatalyst)
+#if targetEnvironment(macCatalyst) || !canImport(NowPlaying)
 private struct VerticalBarProbe: ViewModifier {
     let onChange: (Bool) -> Void
 

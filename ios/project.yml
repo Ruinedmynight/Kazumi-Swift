@@ -257,14 +257,6 @@ targets:
       - package: Fuzi
       # gpu-next / Vulkan / MoltenVK 与 libplacebo 由 MPVKit 一并提供。
       - package: MPVKit
-      # iOS 27 才有的 NowPlaying 框架（MediaSession / requestToBecomeApplicationPrimary）。
-      # **必须弱链接**：强链接的话 iOS 26 的设备在 dyld 阶段就找不到符号、App 直接起不来。
-      # 所有用法都包在 `if #available(iOS 27.0, *)` 里，见 Features/Player/NowPlayingSession27.swift。
-      - sdk: NowPlaying.framework
-        weak: true
-        # iOS 27 才有的框架，macOS SDK（Catalyst 用的就是它）里没有：
-        # 只让它在 iOS destination 下链接。
-        platformFilter: iOS
 
   RunnerTests:
     type: bundle.unit-test

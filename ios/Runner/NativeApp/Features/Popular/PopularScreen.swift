@@ -71,7 +71,7 @@ struct PopularScreen: View {
         .modifier(PopularToolbarEdgeObserver { usesVerticalToolbar = $0 })
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            #if !targetEnvironment(macCatalyst)
+            #if !targetEnvironment(macCatalyst) && canImport(NowPlaying)
             if #available(iOS 27.1, *) {
                 tagToolbarItem.axisBehavior(.horizontalOnly)
             } else {
@@ -614,7 +614,7 @@ private struct PopularToolbarEdgeObserver: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        #if targetEnvironment(macCatalyst)
+        #if targetEnvironment(macCatalyst) || !canImport(NowPlaying)
         content
         #else
         if #available(iOS 27.1, *) {
@@ -626,7 +626,7 @@ private struct PopularToolbarEdgeObserver: ViewModifier {
     }
 }
 
-#if !targetEnvironment(macCatalyst)
+#if !targetEnvironment(macCatalyst) && canImport(NowPlaying)
 @available(iOS 27.1, *)
 private struct AvailablePopularToolbarEdgeObserver: ViewModifier {
     let onChange: (Bool) -> Void
