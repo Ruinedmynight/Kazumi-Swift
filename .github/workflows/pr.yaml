@@ -6,6 +6,8 @@ concurrency:
   cancel-in-progress: true
 
 on:
+  push:
+    branches: [catpaw-ios]
   pull_request:
     types:
       - opened
@@ -128,7 +130,7 @@ jobs:
   # Mac Catalyst：同一个 iOS 工程、同一套 UIKit 界面，加一个 Mac destination 编出 Mac App。
   # 原生的 macos/ target 已随本方案落地删除，这里只剩 Catalyst 一条路。
   build-catalyst:
-    if: ${{ github.event_name == 'workflow_dispatch' || ! github.event.pull_request.draft }}
+    if: ${{ github.event_name != 'push' && (github.event_name == 'workflow_dispatch' || ! github.event.pull_request.draft) }}
     name: "Build for Mac Catalyst (${{ matrix.arch }})"
     runs-on: "xcode-27"
     strategy:
