@@ -1,0 +1,10 @@
+{
+  "name": "kazumi-catpaw-fetch",
+  "private": true,
+  "dependencies": {
+    "node-fetch": "3.3.2"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

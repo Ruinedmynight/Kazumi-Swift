@@ -63,8 +63,8 @@ jobs:
 
       - name: Test and prepare CatPaw runtime
         run: |
-          node --test ios/CatPaw/Host.test.cjs
           bash ios/CatPaw/prepare.sh
+          CATPAW_TEST_JITLESS=1 node --test ios/CatPaw/Host.test.cjs
 
       - name: Check embedded NodeMobile workers on iOS Simulator
         timeout-minutes: 6
@@ -120,6 +120,7 @@ jobs:
           rm -rf Payload
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/Runner.app
+          test -s Payload/Runner.app/CatFetch.cjs
           find Payload/Runner.app -type d -name "*.framework" -exec codesign --force --sign - {} \;
           find Payload/Runner.app -type f -name "*.dylib" -exec codesign --force --sign - {} \;
           zip -q -r -9 Kazumi_ios_canary_no_sign.ipa Payload

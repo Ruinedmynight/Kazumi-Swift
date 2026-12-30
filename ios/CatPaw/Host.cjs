@@ -38,6 +38,20 @@ function startupError(error, phase) {
 let phase = '初始化'
 async function runSource() {
   const { dir, secret } = workerData
+  // Node 18 lazily initializes Undici even on a read of Headers. Its HTTP
+  // parser requires Wasm, which NodeMobile on iOS does not provide.
+  if (typeof WebAssembly === 'undefined') {
+    phase = '初始化网络接口'
+    const keys = ['fetch', 'Headers', 'FormData', 'Request', 'Response']
+    for (const key of keys) delete globalThis[key]
+    const impl = require('./CatFetch.cjs')
+    for (const key of keys) {
+      Object.defineProperty(globalThis, key, {
+        value: key === 'fetch' ? impl.default : impl[key], configurable: true, writable: true
+      })
+    }
+    phase = '初始化'
+  }
   process.env.NODE_PATH = dir
   process.env.NODE_ENV = 'development'
   // Use each Worker's private environment. "0" lets the OS allocate a free port.

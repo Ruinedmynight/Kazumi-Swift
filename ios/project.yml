@@ -91,6 +91,9 @@ targets:
       - path: Runner/NativeApp
       - path: CatPaw/Host.cjs
         buildPhase: resources
+      - path: CatPaw/CatFetch.cjs
+        buildPhase: resources
+        optional: true
       - path: CatPaw/vendor/NodeMobile-License.txt
         buildPhase: resources
         optional: true

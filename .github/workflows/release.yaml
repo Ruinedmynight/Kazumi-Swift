@@ -69,8 +69,8 @@ jobs:
 
       - name: Test and prepare CatPaw runtime
         run: |
-          node --test ios/CatPaw/Host.test.cjs
           bash ios/CatPaw/prepare.sh
+          CATPAW_TEST_JITLESS=1 node --test ios/CatPaw/Host.test.cjs
 
       - name: Generate Xcode project
         run: xcodegen generate --spec ios/project.yml --project ios
@@ -118,6 +118,7 @@ jobs:
           rm -rf Payload
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/Runner.app
+          test -s Payload/Runner.app/CatFetch.cjs
           # 无签名打包：对嵌入的动态库做 ad-hoc 签名，便于侧载安装。
           find Payload/Runner.app -type d -name "*.framework" -exec codesign --force --sign - {} \;
           find Payload/Runner.app -type f -name "*.dylib" -exec codesign --force --sign - {} \;

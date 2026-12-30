@@ -29,7 +29,9 @@ test('two local CommonJS sources, search, selection, expiring URLs, stop and res
   const token = 'only-for-local-fixture'
   const alias = path.join(root, 'alias')
   fs.symlinkSync(root, alias, process.platform === 'win32' ? 'junction' : 'dir')
-  const proc = spawn(process.env.CATPAW_TEST_NODE || process.execPath, [require.resolve('./Host.cjs'), alias, token, ready], {stdio: 'inherit'})
+  const args = [require.resolve('./Host.cjs'), alias, token, ready]
+  if (process.env.CATPAW_TEST_JITLESS) args.unshift('--jitless')
+  const proc = spawn(process.env.CATPAW_TEST_NODE || process.execPath, args, {stdio: 'inherit'})
   t.after(async () => {
     if (proc.exitCode === null && !proc.signalCode) {
       const exit = once(proc, 'exit')
@@ -61,6 +63,25 @@ test('two local CommonJS sources, search, selection, expiring URLs, stop and res
   await assert.rejects(call(install('empty', 'module.exports = {}'), 'sites'), /未找到 start/)
   const bad = install('async', "exports.start = () => setImmediate(() => { throw Error('private-token') })")
   await assert.rejects(call(bad, 'sites'), error => error.message.includes('脚本运行失败') && !error.message.includes('private-token'))
+  // Touch the lazy globals at module load, then exercise real HTTP from the worker.
+  const network = install('network', `
+    const headers = new Headers({ 'content-type': 'application/json' })
+    const form = new FormData()
+    form.append('key', 'value')
+    exports.start = () => {
+      const server = catServerFactory(async (req, res) => {
+        if (req.url === '/probe') return res.end(JSON.stringify({name: form.get('key')}))
+        const request = new Request('http://127.0.0.1:' + server.address().port + '/probe', {headers})
+        const response = await fetch(request)
+        if (!(response instanceof Response)) throw Error('Response mismatch')
+        const {name} = await response.json()
+        res.end(JSON.stringify({video:{sites:[{type:3, name, api:'/spider/probe/3'}]}}))
+      })
+      server.listen(0, '127.0.0.1')
+    }
+  `)
+  assert.equal((await call(network, 'sites'))[0].name, 'value')
+  await call(network, 'stop')
   const a = install('A'), b = install('B')
   const [sites, other] = await Promise.all([call(a, 'sites'), call(b, 'sites')])
   assert.equal(sites.length, 1)
