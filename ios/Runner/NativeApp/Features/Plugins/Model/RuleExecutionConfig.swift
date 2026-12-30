@@ -1,6 +1,7 @@
 import Foundation
 
 struct RuleExecutionConfig: Sendable {
+    let isCatPaw: Bool
     let pluginName: String
     let baseUrl: String
     let usePost: Bool
@@ -17,6 +18,7 @@ struct RuleExecutionConfig: Sendable {
     let antiCrawlerConfig: AntiCrawlerConfig
 
     init(plugin: Plugin) {
+        self.isCatPaw = plugin.isCatPaw
         self.pluginName = plugin.name
         self.baseUrl = plugin.baseUrl
         self.usePost = plugin.usePost

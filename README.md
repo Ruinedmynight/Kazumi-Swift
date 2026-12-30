@@ -88,10 +88,20 @@ https://linkpass888.github.io/Sideload/source.json
 
 Mac 版与 iOS 共用同一个工程和界面：窗口沿用 iPad 版布局，可缩放、有系统菜单栏；投屏、画中画、后台与锁屏播放这类 iOS 独占能力在 Mac 上不可用。**Intel Mac 不在支持范围**（仅 arm64）。
 
+## iOS 本机猫爪源
+
+在「规则管理 → 猫爪源」中输入可信的 HTTPS `index.js` 或 `index.js.md5` 地址，也可从「文件」导入单个 JS。确认信任后，在源内勾选需要参与搜索的站点并点「保存站点选择」。在番剧详情中照常搜索、选源、换线和选集。重新播放和开始下载时会重新请求媒体地址。
+
+- 支持 [CatPawOpen](https://github.com/CatPawApp/CatPawOpen/tree/HEAD/nodejs) 风格、打包好依赖的 CommonJS 脚本。脚本导出 `start(config)`，通过 `catServerFactory` 在 127.0.0.1 启动 HTTP 服务。支持可搜索的 type 3 视频站点和直连播放，清晰度列表取首个可用地址。暂不支持需要 Dart 回调、外部解析器、额外原生依赖或独立安装 npm 包的源。
+- 「启动配置」将 JSON 对象传给该脚本。源提供 `/website` 时，可在源内打开管理页登录。网页会话为临时会话，长期登录需要脚本自行保存。停止后下一次查询会重新启动，取消勾选并保存即可退出聚合搜索。
+- 脚本按内容的 SHA-256 区分，同一文件重复导入复用配置，内容变更视作新源。每个源使用独立 Worker 和 NODE_PATH 目录。Worker 不是安全沙箱，脚本有权访问应用文件与网络。MD5 用于一致性检查，不能证明来源可信。
+- 本机协议测试可运行 `node --test ios/CatPaw/Host.test.cjs`。工程使用 [Node.js Mobile](https://github.com/nodejs-mobile/nodejs-mobile/releases/tag/v18.20.4) 的 iOS 框架。Mac Catalyst 不提供本机猫爪源入口。
+
 ## 从源码构建
 
 ```bash
 brew install xcodegen
+bash ios/CatPaw/prepare.sh
 xcodegen generate --spec ios/project.yml --project ios
 
 # iOS

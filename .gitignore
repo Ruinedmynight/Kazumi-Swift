@@ -13,6 +13,7 @@
 
 # Swift / Xcode 构建产物与依赖缓存
 .build/
+/ios/CatPaw/vendor/
 .buildlog/
 .swiftpm/
 /build/

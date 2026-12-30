@@ -55,6 +55,7 @@ struct SourceSheet: View {
     var onPlay: (String, SearchItem) -> Void
     var onOpenRuleShop: (() -> Void)? = nil
     @State private var browserFailure = false
+    @State private var catPawRule: Plugin?
     @State private var aliasPickerTarget: AliasPickerTarget?
     @State private var captchaFlow: CaptchaFlowBox?
     @State private var keywordTarget: String?
@@ -94,6 +95,9 @@ struct SourceSheet: View {
                     }
                 }
             }
+        }
+        .sheet(item: $catPawRule) { plugin in
+            CatPawScreen(initialID: plugin.baseUrl)
         }
         .sheet(item: $aliasPickerTarget) { target in
             aliasPicker(for: target.sourceName)
@@ -399,10 +403,18 @@ struct SourceSheet: View {
             } label: {
                 Label("重新检索此来源", systemImage: "arrow.clockwise")
             }
-            Button {
-                openInBrowser(group)
-            } label: {
-                Label("在浏览器中打开", systemImage: "safari")
+            if let plugin = controller.plugin(named: group.name), plugin.isCatPaw {
+                Button {
+                    catPawRule = plugin
+                } label: {
+                    Label("源配置与登录", systemImage: "pawprint")
+                }
+            } else {
+                Button {
+                    openInBrowser(group)
+                } label: {
+                    Label("在浏览器中打开", systemImage: "safari")
+                }
             }
         } label: {
             Image(systemName: "ellipsis")

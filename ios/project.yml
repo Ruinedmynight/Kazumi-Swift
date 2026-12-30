@@ -89,6 +89,11 @@ targets:
     sources:
       # 纯 SwiftUI 业务代码。
       - path: Runner/NativeApp
+      - path: CatPaw/Host.cjs
+        buildPhase: resources
+      - path: CatPaw/vendor/NodeMobile-License.txt
+        buildPhase: resources
+        optional: true
       # 字符串目录：源语言简体，繁体在 zh-Hant 里。
       - path: Runner/Localizable.xcstrings
         buildPhase: resources
@@ -246,6 +251,9 @@ targets:
 
     dependencies:
       # XHTML / XPath 解析（libxml2），对应原项目 xpath_selector 的职责。
+      - framework: CatPaw/vendor/NodeMobile.xcframework
+        platformFilter: iOS
+        embed: true
       - package: Fuzi
       # gpu-next / Vulkan / MoltenVK 与 libplacebo 由 MPVKit 一并提供。
       - package: MPVKit

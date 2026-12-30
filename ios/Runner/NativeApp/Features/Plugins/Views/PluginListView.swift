@@ -7,6 +7,8 @@ struct PluginListView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    @State private var catPawID: String?
+    @State private var showingCatPaw = false
     @State private var isShowingImportSheet = false
     @State private var isShowingShop = false
     @State private var isShowingNewRule = false
@@ -113,6 +115,16 @@ struct PluginListView: View {
                     .frame(minHeight: 48)
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
 
+                    #if os(iOS) && !targetEnvironment(macCatalyst)
+                    Button {
+                        catPawID = nil
+                        showingCatPaw = true
+                    } label: {
+                        Label("猫爪源", systemImage: "pawprint")
+                            .foregroundStyle(Color.primary)
+                            .frame(minHeight: 48)
+                    }
+                    #endif
                     Menu {
                         addRuleMenuItems
                     } label: {
@@ -188,6 +200,7 @@ struct PluginListView: View {
             _ = try? await plugins.ensurePluginCatalog()
         }
         .toolbar { toolbarContent }
+        .sheet(isPresented: $showingCatPaw) { CatPawScreen(initialID: catPawID) }
         .navigationDestination(isPresented: Binding(
             get: { selectedRule != nil },
             set: { if !$0 { selectedRule = nil } }
@@ -238,6 +251,9 @@ struct PluginListView: View {
             Button {
                 if isEditingSelection {
                     toggle(plugin)
+                } else if plugin.isCatPaw {
+                    catPawID = plugin.baseUrl
+                    showingCatPaw = true
                 } else {
                     selectedRule = plugin
                 }
@@ -310,36 +326,45 @@ struct PluginListView: View {
         let isUpdatable = plugins.pluginUpdateStatus(plugin) == .updatable
         let isBusy = isUpdating || updatingRuleIDs.contains(plugin.id)
         return Menu {
-            Button {
-                selectedRule = plugin
-            } label: {
-                Label("编辑规则", systemImage: "square.and.pencil")
-            }
-            Button {
-                router.push(.pluginTest(ruleID: plugin.name))
-            } label: {
-                Label("测试规则", systemImage: "testtube.2")
-            }
-            Button {
-                Task { await checkUpdate(plugin) }
-            } label: {
-                Label(isUpdatable ? "更新规则" : "检查更新", systemImage: "arrow.triangle.2.circlepath")
-            }
-            .disabled(isBusy)
-            Button {
-                UIPasteboard.general.string = PluginImportExport.ruleLink(for: plugin)
-                updateSummary = String(localized: "已复制「\(plugin.name)」的分享链接")
-            } label: {
-                Label("分享规则", systemImage: "square.and.arrow.up")
-            }
-            Divider()
-            if !plugin.baseUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if plugin.isCatPaw {
                 Button {
-                    loginRule = plugin
+                    catPawID = plugin.baseUrl
+                    showingCatPaw = true
                 } label: {
-                    Label("登录", systemImage: "person.crop.circle")
+                    Label("源配置与登录", systemImage: "pawprint")
+                }
+            } else {
+                Button {
+                    selectedRule = plugin
+                } label: {
+                    Label("编辑规则", systemImage: "square.and.pencil")
+                }
+                Button {
+                    router.push(.pluginTest(ruleID: plugin.name))
+                } label: {
+                    Label("测试规则", systemImage: "testtube.2")
+                }
+                Button {
+                    Task { await checkUpdate(plugin) }
+                } label: {
+                    Label(isUpdatable ? "更新规则" : "检查更新", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .disabled(isBusy)
+                Button {
+                    UIPasteboard.general.string = PluginImportExport.ruleLink(for: plugin)
+                    updateSummary = String(localized: "已复制「\(plugin.name)」的分享链接")
+                } label: {
+                    Label("分享规则", systemImage: "square.and.arrow.up")
                 }
                 Divider()
+                if !plugin.baseUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Button {
+                        loginRule = plugin
+                    } label: {
+                        Label("登录", systemImage: "person.crop.circle")
+                    }
+                    Divider()
+                }
             }
             Button(role: .destructive) {
                 pendingDeletion = plugin
@@ -658,7 +683,7 @@ private struct PluginRowView: View {
                     )
                     .layoutPriority(1)
                     RuleMetadataLabel(
-                        text: plugin.searchMode == .api ? "API" : "XPath",
+                        text: plugin.isCatPaw ? "猫爪" : (plugin.searchMode == .api ? "API" : "XPath"),
                         systemImage: plugin.searchMode == .api ? "curlybraces" : "chevron.left.forwardslash.chevron.right"
                     )
                     .layoutPriority(1)
@@ -679,7 +704,7 @@ private struct PluginRowView: View {
                 }
                 .font(.caption)
                 .foregroundStyle(KazumiPalette.secondaryText(for: colorScheme))
-                Text(plugin.baseUrl)
+                Text(plugin.isCatPaw ? plugin.searchURL : plugin.baseUrl)
                     .font(.caption2)
                     .foregroundStyle(KazumiPalette.tertiaryText(for: colorScheme))
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)

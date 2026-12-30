@@ -1,6 +1,6 @@
 import Foundation
 
-struct SearchItem: Hashable, Sendable {
+struct SearchItem: Hashable, Decodable, Sendable {
     var name: String
     var src: String
 }
@@ -10,7 +10,7 @@ struct PluginSearchResponse: Hashable, Sendable {
     var data: [SearchItem]
 }
 
-struct Road: Hashable, Sendable {
+struct Road: Hashable, Decodable, Sendable {
     var name: String
     var data: [String]
     var identifier: [String]

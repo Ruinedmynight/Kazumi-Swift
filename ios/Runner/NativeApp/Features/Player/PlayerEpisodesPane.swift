@@ -350,10 +350,11 @@ struct PlayerEpisodesPane: View {
         let roadIndex = controller.selectedRoad
         guard controller.roads.indices.contains(roadIndex) else { return }
         let pages = controller.roads[roadIndex].data
+        let labels = controller.roads[roadIndex].identifier
         let items: [(number: Int, title: String, pageURL: String)] = episodes.downloadSelection.sorted().compactMap { number in
             let index = number - 1
             guard pages.indices.contains(index) else { return nil }
-            let title = controller.episodes.indices.contains(index) ? controller.episodes[index] : ""
+            let title = labels.indices.contains(index) ? labels[index] : ""
             return (number, title, pages[index])
         }
         guard !items.isEmpty else { return }

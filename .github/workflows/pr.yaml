@@ -59,6 +59,11 @@ jobs:
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: brew install xcodegen xcbeautify
 
+      - name: Test and prepare CatPaw runtime
+        run: |
+          node --test ios/CatPaw/Host.test.cjs
+          bash ios/CatPaw/prepare.sh
+
       - name: Generate Xcode project
         run: xcodegen generate --spec ios/project.yml --project ios
 

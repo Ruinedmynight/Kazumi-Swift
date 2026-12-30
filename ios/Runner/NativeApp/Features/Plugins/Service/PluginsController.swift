@@ -238,6 +238,14 @@ final class PluginsController {
         }
     }
 
+    func replaceCatPawSites(id: String, rules: [Plugin]) async throws {
+        try await mutate("Plugin: failed to save CatPaw sites") {
+            let allowed = Set(rules.map(\.id))
+            self.pluginList.removeAll { $0.isCatPaw && $0.baseUrl == id && !allowed.contains($0.id) }
+            for rule in rules where self.plugin(named: rule.name) == nil { self.pluginList.append(rule) }
+        }
+    }
+
     func updatePlugins(_ plugins: [Plugin]) async throws {
         try await mutate("Plugin: failed to persist imported rules") {
             for plugin in plugins { self.replacePlugin(plugin) }

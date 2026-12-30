@@ -166,7 +166,7 @@ final class PluginSearchService {
         let engine = self.engine
         let config = RuleExecutionConfig(plugin: plugin)
         let token = self.cancelToken
-        let timeout = Self.sourceTimeout
+        let timeout = plugin.isCatPaw ? 45 : Self.sourceTimeout
         do {
             let trace = try await withThrowingTaskGroup(of: RuleSearchTrace.self) { group in
                 group.addTask {
@@ -195,9 +195,9 @@ final class PluginSearchService {
             guard owner.isActive(session) else { return }
             if let generation, generation != searchGeneration { return }
             KazumiLog.plugin.warning(
-                "PluginSearchService: \(plugin.name, privacy: .public) timed out after \(Int(Self.sourceTimeout))s"
+                "PluginSearchService: \(plugin.name, privacy: .public) timed out after \(Int(timeout))s"
             )
-            KazumiLogBuffer.plugin("规则检索超时（\(Int(Self.sourceTimeout)) 秒）：\(plugin.name)")
+            KazumiLogBuffer.plugin("规则检索超时（\(Int(timeout)) 秒）：\(plugin.name)")
             statuses[plugin.name] = .error
         } catch is CancellationError {
             return

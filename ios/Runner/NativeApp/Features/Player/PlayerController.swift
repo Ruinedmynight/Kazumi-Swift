@@ -34,6 +34,7 @@ final class PlayerController {
     private(set) var episodes: [String] = []
     private(set) var currentEpisode = 1
     private(set) var playbackURL: String?
+    private var catMedia: CatPawMedia?
     private(set) var referer: String?
     private(set) var userAgent: String?
     private(set) var logLines: [String] = []
@@ -111,6 +112,7 @@ final class PlayerController {
         cancelToken.cancel()
         cancelToken = RuleCancelToken()
         didReleaseWebView = false
+        catMedia = nil
         playbackURL = nil
         if let local = localFile?(currentEpisode) {
             startLocalPlayback(local)
@@ -134,7 +136,7 @@ final class PlayerController {
         isEpisodeIncomplete = (episodeIncomplete?(currentEpisode) ?? false)
             && localFile?(currentEpisode) == nil
 
-        if let direct = source.directMediaURL, !direct.isEmpty {
+        if !plugin.isCatPaw, let direct = source.directMediaURL, !direct.isEmpty {
             applyHeaders(plugin: plugin)
             playbackURL = direct
             phase = .ready
@@ -227,7 +229,8 @@ final class PlayerController {
         }
         guard generation == startGeneration else { return }
 
-        applyHeaders(plugin: plugin)
+        let currentPlugin = self.source.flatMap { plugins.plugin(named: $0.pluginName) } ?? plugin
+        applyHeaders(plugin: currentPlugin)
         if let local = localFile?(currentEpisode) {
             isEpisodeIncomplete = false
             playbackURL = local.absoluteString
@@ -237,9 +240,25 @@ final class PlayerController {
         }
         phase = .parsingMedia
         Task { await loadDanmaku() }
+        if currentPlugin.isCatPaw {
+            do {
+                let media = try await CatPawHost.shared.play(currentPlugin, episode: target)
+                guard generation == startGeneration, !Task.isCancelled else { return }
+                catMedia = media
+                userAgent = media.headers["user-agent"] ?? HTTPHeaders.randomUserAgent()
+                referer = media.headers["referer"]
+                isEpisodeIncomplete = false
+                playbackURL = media.url
+                phase = .ready
+            } catch {
+                guard generation == startGeneration, !Task.isCancelled else { return }
+                failed(error.localizedDescription)
+            }
+            return
+        }
         startParseWatchdog()
-        webView.configureSession(pluginName: plugin.name, url: target)
-        let loadID = await webView.load(url: target, useLegacyParser: plugin.useLegacyParser)
+        webView.configureSession(pluginName: currentPlugin.name, url: target)
+        let loadID = await webView.load(url: target, useLegacyParser: currentPlugin.useLegacyParser)
         guard generation == startGeneration else { return }
         activeParseLoadID = loadID
     }
@@ -568,6 +587,7 @@ final class PlayerController {
     }
 
     func playbackCookieHeader(for urlString: String) -> String? {
+        if let catMedia { return catMedia.url == urlString ? catMedia.headers["cookie"] : nil }
         guard let pluginName = source?.pluginName else { return nil }
         let header = PluginCookieStore.shared.cookieHeader(pluginName: pluginName, url: urlString)
         return header.isEmpty ? nil : header

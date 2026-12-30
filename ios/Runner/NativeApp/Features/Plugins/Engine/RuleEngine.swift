@@ -24,6 +24,16 @@ struct RuleEngine: Sendable {
         cancelToken: RuleCancelToken? = nil,
         includeFragments: Bool = false
     ) async throws -> RuleSearchTrace {
+        if config.isCatPaw {
+            try cancelToken?.throwIfCancelled()
+            let items: [SearchItem] = try await CatPawHost.shared.call(
+                "search", id: config.baseUrl, site: config.searchUrl, value: keyword
+            )
+            try cancelToken?.throwIfCancelled()
+            guard !items.isEmpty else { throw RuleError.noResult(plugin: config.pluginName) }
+            return RuleSearchTrace(rawResponse: "", response: PluginSearchResponse(pluginName: config.pluginName, data: items),
+                                   matchedFragments: [], diagnostics: [])
+        }
         let request: PreparedRuleRequest
         do {
             request = config.searchMode == .api
@@ -103,6 +113,15 @@ struct RuleEngine: Sendable {
         source: String,
         cancelToken: RuleCancelToken? = nil
     ) async throws -> RuleChapterTrace {
+        if config.isCatPaw {
+            try cancelToken?.throwIfCancelled()
+            let roads: [Road] = try await CatPawHost.shared.call(
+                "detail", id: config.baseUrl, site: config.searchUrl, value: source
+            )
+            try cancelToken?.throwIfCancelled()
+            guard !roads.isEmpty else { throw RuleError.chapterFailed(plugin: config.pluginName, cause: "无可用线路") }
+            return RuleChapterTrace(rawResponse: "", roads: roads, diagnostics: [])
+        }
         let request: PreparedRuleRequest
         do {
             request = config.chapterMode == .api

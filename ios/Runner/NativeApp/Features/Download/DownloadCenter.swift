@@ -675,6 +675,16 @@ final class DownloadCenter {
         }
 
         var mediaURL = episode.mediaURL
+        let catMedia: CatPawMedia?
+        if plugin.isCatPaw {
+            update(item) { $0.status = .resolving }
+            let media = try await CatPawHost.shared.play(plugin, episode: episode.pageURL)
+            if cancellation.isCancelled { throw DownloadError.cancelled }
+            mediaURL = media.url
+            catMedia = media
+        } else {
+            catMedia = nil
+        }
         if mediaURL.isEmpty {
             update(item) { $0.status = .resolving }
             persist()
@@ -703,9 +713,14 @@ final class DownloadCenter {
         let epPrefix = "ep-\(item.episodeNumber)"
         let target = try await engine.download(
             mediaURL: mediaURL,
-            referer: referer,
-            userAgent: userAgent,
+            referer: catMedia.map { $0.headers["referer"] ?? "" } ?? referer,
+            userAgent: catMedia?.headers["user-agent"] ?? userAgent,
             cookieForURL: { url in
+                if let catMedia {
+                    guard let origin = URL(string: catMedia.url), url.scheme == origin.scheme,
+                          url.host == origin.host, url.port == origin.port else { return nil }
+                    return catMedia.headers["cookie"]
+                }
                 let header = PluginCookieStore.shared.cookieHeader(pluginName: pluginName, url: url.absoluteString)
                 return header.isEmpty ? nil : header
             },
