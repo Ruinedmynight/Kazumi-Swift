@@ -6,6 +6,36 @@ const { Worker, isMainThread, parentPort, workerData } = require('node:worker_th
 const { createHash } = require('node:crypto')
 const host = '127.0.0.1'
 
+// Only surface known diagnostics. Errors from scripts can contain private URLs and credentials.
+function startupError(error, phase) {
+  const code = error?.code
+  const message = String(error?.message || '')
+  let detail
+  if (code === 'MODULE_NOT_FOUND' || code === 'ERR_MODULE_NOT_FOUND') {
+    const name = message.match(/Cannot find (?:module|package) ['"]((?:@[\w.-]+\/)?[\w.-]+)['"]/i)?.[1]
+    detail = name ? '缺少依赖 ' + name : '缺少依赖文件，请使用打包完整的脚本'
+  } else if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') {
+    detail = '脚本无法访问目录，请检查数据目录设置'
+  } else if (code === 'EADDRINUSE') {
+    detail = '监听端口已被占用'
+  } else if (code === 'ERR_REQUIRE_ESM') {
+    detail = '脚本需要 ES 模块支持'
+  } else if (code === 'NO_START') {
+    detail = '未找到 start(config) 入口'
+  } else if (code === 'NOT_JS') {
+    detail = '下载到的是网页，请使用 JS 文件直链'
+  } else if (error instanceof SyntaxError || error?.name === 'SyntaxError') {
+    detail = '文件格式或语法错误'
+  } else if (error?.name === 'ReferenceError' && /^[a-z_$][\w$]{0,48} is not defined$/i.test(message)) {
+    detail = '缺少运行环境变量 ' + message.split(' ')[0]
+  } else {
+    detail = /^(?:ERR_[A-Z_]+|E[A-Z]{2,18})$/.test(code) ? code :
+      ['ReferenceError','TypeError','RangeError'].includes(error?.name) ? error.name : '运行环境异常'
+  }
+  return '脚本' + phase + '失败：' + detail
+}
+
+let phase = '初始化'
 async function runSource() {
   const { dir, secret } = workerData
   process.env.NODE_PATH = dir
@@ -35,13 +65,17 @@ async function runSource() {
     })
     return server
   }
+  phase = '读取配置'
+  const settings = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'))
+  phase = '加载'
   const mod = require(path.join(dir, 'index.js'))
-  const api = mod.start ? mod : mod.default
-  if (typeof api?.start !== 'function') throw Error('未找到 start')
+  const api = mod?.start ? mod : mod?.default
+  if (typeof api?.start !== 'function') throw Object.assign(Error(), {code: 'NO_START'})
+  phase = '启动'
   parentPort.once('message', async () => {
     try { await api.stop?.() } finally { process.exit(0) }
   })
-  await api.start(JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8')))
+  await api.start(settings)
 }
 
 async function read(stream, limit) {
@@ -109,6 +143,9 @@ function serve(root, secret, ready) {
     const dir = fs.realpathSync(path.join(root, id))
     const code = fs.readFileSync(path.join(dir, 'index.js'))
     if (createHash('sha256').update(code).digest('hex') !== id) throw Error('脚本已改变，请重新添加')
+    if (/^\s*<(?:!doctype|html|head|body)\b/i.test(code.subarray(0, 512).toString())) {
+      throw Error(startupError({code: 'NOT_JS'}, '加载'))
+    }
     const worker = new Worker(__filename, {workerData: {dir, secret}, argv: [], stdout: true, stderr: true})
     worker.stdout.resume()
     worker.stderr.resume()
@@ -119,7 +156,12 @@ function serve(root, secret, ready) {
         reject(Error('猫爪源启动超时'))
         worker.terminate()
       }, 15000)
-      worker.once('error', () => reject(Error('脚本加载失败，请检查 Node.js 依赖和配置')))
+      const fail = message => {
+        clearTimeout(timeout)
+        reject(Error(message))
+        worker.terminate()
+      }
+      worker.once('error', error => fail(startupError(error, '运行')))
       worker.once('exit', () => {
         clearTimeout(timeout)
         if (sources.get(id) === entry) sources.delete(id)
@@ -127,6 +169,8 @@ function serve(root, secret, ready) {
       })
       worker.once('message', port => {
         clearTimeout(timeout)
+        if (port?.failure) return fail(port.failure)
+        if (!Number.isInteger(port) || port < 1 || port > 65535) return fail('脚本返回的监听端口无效')
         resolve(port)
       })
     })
@@ -195,6 +239,9 @@ function serve(root, secret, ready) {
   control.listen(0, host, () => fs.writeFileSync(ready, String(control.address().port)))
 }
 
-if (!isMainThread) runSource().catch(() => process.exit(1))
+if (!isMainThread) runSource().catch(error => {
+  parentPort.postMessage({failure: startupError(error, phase)})
+  parentPort.close()
+})
 else if (require.main === module) serve(...process.argv.slice(2))
 module.exports = {roads, media}

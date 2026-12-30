@@ -29,7 +29,7 @@ test('two local CommonJS sources, search, selection, expiring URLs, stop and res
   const token = 'only-for-local-fixture'
   const alias = path.join(root, 'alias')
   fs.symlinkSync(root, alias, process.platform === 'win32' ? 'junction' : 'dir')
-  const proc = spawn(process.execPath, [require.resolve('./Host.cjs'), alias, token, ready], {stdio: 'inherit'})
+  const proc = spawn(process.env.CATPAW_TEST_NODE || process.execPath, [require.resolve('./Host.cjs'), alias, token, ready], {stdio: 'inherit'})
   t.after(async () => {
     if (proc.exitCode === null && !proc.signalCode) {
       const exit = once(proc, 'exit')
@@ -38,10 +38,9 @@ test('two local CommonJS sources, search, selection, expiring URLs, stop and res
     }
     fs.rmSync(root, {recursive: true, force: true})
   })
-  for (let i = 0; i < 200 && !fs.existsSync(ready); i++) await sleep(25)
+  for (let i = 0; i < 800 && !fs.existsSync(ready); i++) await sleep(25)
   const url = 'http://127.0.0.1:' + fs.readFileSync(ready, 'utf8')
-  function install(name) {
-    const script = '//' + name + '\n' + fixture
+  function install(name, script = '//' + name + '\n' + fixture) {
     const id = createHash('sha256').update(script).digest('hex')
     const dir = path.join(root, id)
     fs.mkdirSync(dir)
@@ -56,6 +55,12 @@ test('two local CommonJS sources, search, selection, expiring URLs, stop and res
     return res.json()
   }
   assert.equal((await fetch(url, {method: 'POST'})).status, 403)
+  const broken = install('missing', "require('kazumi-unavailable-fixture')")
+  await assert.rejects(call(broken, 'sites'), /缺少依赖 kazumi-unavailable-fixture/)
+  await assert.rejects(call(install('html', '<html>Not a script</html>'), 'sites'), /网页/)
+  await assert.rejects(call(install('empty', 'module.exports = {}'), 'sites'), /未找到 start/)
+  const bad = install('async', "exports.start = () => setImmediate(() => { throw Error('private-token') })")
+  await assert.rejects(call(bad, 'sites'), error => error.message.includes('脚本运行失败') && !error.message.includes('private-token'))
   const a = install('A'), b = install('B')
   const [sites, other] = await Promise.all([call(a, 'sites'), call(b, 'sites')])
   assert.equal(sites.length, 1)
